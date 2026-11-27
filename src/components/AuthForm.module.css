@@ -1,0 +1,55 @@
+.wrap {
+  min-height: calc(100vh - 60px);
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+
+.card {
+  width: min(420px, 100%);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: 0 30px 80px #00000066;
+}
+
+.card h1 {
+  font-size: 2.6rem;
+  color: var(--accent);
+}
+
+.card p {
+  margin: 0;
+}
+
+.card label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.card input {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  color: var(--text);
+  font-size: 1rem;
+  outline: none;
+}
+
+.card input:focus {
+  border-color: var(--accent);
+}
+
+.alt {
+  text-align: center;
+  font-size: 0.92rem;
+  color: var(--muted);
+}

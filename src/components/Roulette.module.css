@@ -1,0 +1,66 @@
+.wrap {
+  position: relative;
+  width: 320px;
+  height: 320px;
+  margin: 0 auto;
+}
+
+.wheel {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 8px solid var(--accent);
+  box-shadow: 0 0 0 4px #00000055, 0 20px 50px #000000aa, inset 0 0 30px #00000055;
+  will-change: transform;
+}
+
+.label {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 110px;
+  margin-left: -55px;
+  margin-top: -9px;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.pointer {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  width: 0;
+  height: 0;
+  border-left: 14px solid transparent;
+  border-right: 14px solid transparent;
+  border-top: 28px solid var(--danger);
+  filter: drop-shadow(0 3px 3px #00000088);
+}
+
+.hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 4px solid var(--accent);
+  display: grid;
+  place-items: center;
+  font-size: 1.6rem;
+  z-index: 2;
+}
+
+@media (max-width: 420px) {
+  .wrap {
+    transform: scale(0.85);
+  }
+}

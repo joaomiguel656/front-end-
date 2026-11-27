@@ -1,0 +1,132 @@
+.title {
+  font-size: 3rem;
+  color: var(--accent);
+}
+
+.gold {
+  color: var(--accent);
+}
+
+.bracket {
+  margin-top: 28px;
+  display: grid;
+  gap: 18px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 14px;
+  min-width: 250px;
+}
+
+.col h3 {
+  font-size: 1.5rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.match {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.team {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.team:last-of-type {
+  border-bottom: 0;
+}
+
+.tname {
+  flex: 1;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.15;
+}
+
+.tname small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.72rem;
+}
+
+.force {
+  font-size: 0.72rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+
+.score {
+  min-width: 22px;
+  text-align: right;
+  font-weight: 800;
+  font-size: 1.1rem;
+}
+
+.winner {
+  background: #1a4a2c;
+}
+
+.winner .score {
+  color: var(--accent);
+}
+
+.me .tname {
+  color: var(--accent);
+}
+
+.pens {
+  display: block;
+  text-align: center;
+  font-size: 0.7rem;
+  color: var(--muted);
+  padding: 2px 0 6px;
+}
+
+.footer {
+  margin-top: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.out {
+  margin: 0;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.result h2 {
+  font-size: 3.4rem;
+}
+
+.win {
+  color: var(--accent);
+}
+
+.lose {
+  color: var(--text);
+}
