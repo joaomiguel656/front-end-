@@ -7,6 +7,7 @@ const nextConfig = {
   async rewrites() {
     return [{ source: '/backend/:path*', destination: `${API_URL}/:path*` }];
   },
+  reactCompiler: true,
 };
 
 export default nextConfig;
