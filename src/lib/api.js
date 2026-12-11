@@ -1,7 +1,7 @@
 // Cliente da API. Todas as rotas vêm do PDF "Documentação da API".
 // Por padrão chama /backend/... (proxy configurado em next.config.mjs).
 
-const BASE = process.env.NEXT_PUBLIC_API_URL || '/backend';
+const BASE = process.env.NEXT_PUBLIC_API_URL || '';
 
 const TOKEN_KEY = 'fut_token';
 const USER_KEY = 'fut_usuario';

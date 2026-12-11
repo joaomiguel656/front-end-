@@ -20,7 +20,7 @@ src/lib/...
 2. O Next também usa a 3000 por padrão, então rode o front em outra porta:
    `npx next dev -p 3001`
 3. Copie `.env.local.example` para `.env.local` e ajuste `API_URL` se precisar.
-4. Abra http://localhost:3001
+4. Abra http://localhost:3030
 
 O navegador chama `/backend/...` e o Next repassa para a API, então não precisa
 liberar CORS no Express. Se preferir chamar a API direto, defina
