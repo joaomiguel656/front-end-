@@ -6,6 +6,8 @@ const BASE = process.env.NEXT_PUBLIC_API_URL || '';
 const TOKEN_KEY = 'fut_token';
 const USER_KEY = 'fut_usuario';
 
+
+
 export function getToken() {
   if (typeof window === 'undefined') return null;
   return localStorage.getItem(TOKEN_KEY);
@@ -125,12 +127,18 @@ export const api = {
     finalizar: (id) => request(`/escalacoes/${id}/finalizar`, { method: 'PATCH' }),
   },
   escalacaoAtletas: {
-    add: (escalacaoId, atletaId) =>
-      request('/escalacao-atletas', { method: 'POST', body: { escalacaoId, atletaId } }),
-    byEscalacao: (escalacaoId) => request(`/escalacao-atletas/escalacao/${escalacaoId}`),
+    add: (escalacaoId, posicaoId, giroId) =>
+      request('/escalacao-atletas', {
+        method: 'POST',
+        body: { escalacaoId, posicaoId, giroId }
+      }),
   },
   giros: {
-    create: (escalacaoId) => request('/giros', { method: 'POST', body: { escalacaoId } }),
+    create: (escalacaoId, { eRegiro = false, giroAnteriorId } = {}) =>
+      request('/giros', {
+        method: 'POST',
+        body: { escalacaoId, eRegiro, giroAnteriorId },
+      }),
   },
   campeonatos: {
     create: (nome) => request('/campeonatos', { method: 'POST', body: { nome } }),

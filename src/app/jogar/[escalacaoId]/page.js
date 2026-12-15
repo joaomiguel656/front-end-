@@ -83,16 +83,21 @@ export default function JogoPage() {
     setError('');
     setBusy(true);
     setPending(null);
+
     try {
       if (!times.length) throw new Error('Nenhum time cadastrado na API.');
+
       const g = gameRef.current;
       const isRegiro = !!g.current && !free;
 
       // registra o giro (POST /giros). Se a API devolver o time sorteado, usamos ele.
-      const giro = unwrap(await api.giros.create(escalacaoId), ['giro']);
+      const resposta = await api.giros.create(escalacaoId);
+      const giro = unwrap(resposta, ['giro']);
+
       const apiTimeId = giro?.timeId ?? giro?.time?.id ?? null;
 
       let time = apiTimeId ? times.find((t) => idOf(t) === apiTimeId) : null;
+
       if (!time) {
         const drawn = new Set(g.drawn);
         const pool = times.filter((t) => !drawn.has(idOf(t)));
@@ -104,8 +109,13 @@ export default function JogoPage() {
       const names = shuffle([...others, time]).map((t) => (t.ano ? `${t.nome} ${t.ano}` : t.nome));
       const label = time.ano ? `${time.nome} ${time.ano}` : time.nome;
 
-      incoming.current = { time, isRegiro };
+      incoming.current = {
+        time,
+        isRegiro,
+        giroId: giro.id
+      };
       setSpin({ id: Date.now(), names, targetIndex: names.indexOf(label) });
+
     } catch (e) {
       setError(e.message);
       setBusy(false);
@@ -123,8 +133,13 @@ export default function JogoPage() {
       commit({
         ...g,
         current: {
-          time: { id: idOf(info.time), nome: info.time.nome, ano: info.time.ano ?? null },
+          time: {
+            id: idOf(info.time),
+            nome: info.time.nome,
+            ano: info.time.ano ?? null
+          },
           atletas,
+          giroId: info.giroId
         },
         drawn: [...g.drawn, idOf(info.time)],
         regirosUsados: g.regirosUsados + (info.isRegiro ? 1 : 0),
@@ -301,9 +316,8 @@ export default function JogoPage() {
                       return (
                         <li key={idOf(a)}>
                           <button
-                            className={`${styles.player} ${
-                              pending && idOf(pending) === idOf(a) ? styles.sel : ''
-                            }`}
+                            className={`${styles.player} ${pending && idOf(pending) === idOf(a) ? styles.sel : ''
+                              }`}
                             disabled={blocked || saving}
                             onClick={() => escolher(item)}
                           >
