@@ -1,5 +1,5 @@
-// Regras e utilitários do jogo (roleta, vagas, força do time e mata-mata).
-import { idOf } from './api';
+// Regras e utilitários do jogo (roleta, vagas, força do time e hidratação do backend).
+import { idOf } from './api.js';
 
 export const MAX_REGIROS = 5; // RN03: o usuário pode girar de novo até 5 vezes
 export const MAX_JOGADORES_FORCA = 11;
@@ -20,72 +20,55 @@ export function shuffle(arr) {
 const norm = (s) =>
   String(s ?? '')
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .trim();
 
-function hash(str) {
-  let h = 0;
-  for (let i = 0; i < String(str).length; i++) h = (h * 31 + String(str).charCodeAt(i)) | 0;
-  return Math.abs(h);
-}
-
 /* ---------- atleta ---------- */
 
-// A API (PDF) só documenta nome, numero e timeId. Se existirem nota/posição, usamos.
-export function atletaNota(a) {
-  const n = Number(a?.nota ?? a?.overall ?? a?.rating);
-  if (Number.isFinite(n) && n > 0) return n;
-  return 60 + (hash(idOf(a) ?? a?.nome) % 31); // fallback estável entre 60 e 90
+export function atletaTemNota(a) {
+  const raw = a?.nota ?? a?.overall ?? a?.rating;
+  if (raw === null || raw === undefined || raw === '') return false;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0;
 }
 
-export const atletaTemNota = (a) => Number.isFinite(Number(a?.nota ?? a?.overall ?? a?.rating));
-
-export const atletaPosicaoId = (a) => a?.posicaoId ?? a?.posicao?.id ?? null;
-
-export function atletaPosicaoNome(a) {
-  if (a?.posicao?.nome) return a.posicao.nome;
-  if (typeof a?.posicao === 'string') return a.posicao;
-  return null;
+export function atletaNota(a) {
+  const raw = a?.nota ?? a?.overall ?? a?.rating;
+  const n = Number(raw);
+  if (raw !== null && raw !== undefined && raw !== '' && Number.isFinite(n) && n > 0) {
+    return n;
+  }
+  return 60;
 }
 
 /* ---------- formação e vagas ---------- */
 
 export function buildSlots(formacao, posicoes = []) {
-  const nameById = new Map(posicoes.map((p) => [idOf(p), p.nome]));
+  const nameById = new Map(posicoes.map((p) => [String(idOf(p)), p.nome]));
   const items = formacao?.posicoes ?? formacao?.formacaoPosicoes ?? [];
   const slots = [];
   items.forEach((it) => {
-    const posicaoId = it.posicaoId ?? it.posicao?.id ?? (it.nome ? idOf(it) : null);
-    const nome = it.posicao?.nome ?? it.nome ?? nameById.get(posicaoId) ?? 'Posição';
+    const posicaoId = it.posicaoId ?? idOf(it.posicao) ?? (it.nome ? idOf(it) : null);
+    const nome =
+      it.posicao?.nome ?? it.nome ?? (posicaoId != null ? nameById.get(String(posicaoId)) : null) ?? 'Posição';
     const qtd = Math.max(1, Number(it.quantidade ?? it.vagas ?? 1) || 1);
-    for (let i = 0; i < qtd; i++) slots.push({ key: String(slots.length), posicaoId, nome });
+    for (let i = 0; i < qtd; i++) {
+      slots.push({
+        key: String(slots.length),
+        posicaoId,
+        numeroVaga: i + 1,
+        nome,
+      });
+    }
   });
   return slots;
 }
 
-// true / false quando dá para comparar; null quando não há informação de posição.
-function slotMatches(slot, atleta) {
-  const aId = atletaPosicaoId(atleta);
-  if (aId && slot.posicaoId) return aId === slot.posicaoId;
-  const aNome = atletaPosicaoNome(atleta);
-  if (aNome && slot.nome && slot.nome !== 'Posição') return norm(aNome) === norm(slot.nome);
-  return null;
-}
-
-// RN02: não pode haver dois atletas na mesma vaga.
-// Retorna como o atleta pode entrar no time:
-//  - auto: a posição dele é conhecida e há vaga livre
-//  - free: a API não informa posição, o usuário escolhe a vaga
-//  - blocked: a posição dele já está preenchida
-export function slotOptions(atleta, slots, picks) {
+// Posicionamento livre: o usuário pode encaixar o atleta em qualquer vaga ainda livre da formação.
+export function slotOptions(_atleta, slots, picks) {
   const empty = slots.filter((s) => !picks[s.key]);
-  const results = empty.map((s) => ({ s, m: slotMatches(s, atleta) }));
-  if (results.length && results.every((r) => r.m === null)) {
-    return { mode: 'free', slots: empty };
-  }
-  const ok = results.filter((r) => r.m === true).map((r) => r.s);
-  return ok.length ? { mode: 'auto', slots: ok } : { mode: 'blocked', slots: [] };
+  return empty.length ? { mode: 'free', slots: empty } : { mode: 'blocked', slots: [] };
 }
 
 // Ordem das linhas no campo (ataque em cima, goleiro embaixo).
@@ -98,61 +81,18 @@ export function rowOrder(nome) {
   return 2;
 }
 
-/* ---------- força e mata-mata ---------- */
+/* ---------- força e nomes das fases ---------- */
 
 // Escopo: a força da escalação vem das notas dos atletas; vence a maior força.
 export function strengthOf(atletas) {
-  if (!atletas.length) return 60;
-  const notas = atletas
+  const validas = atletas
+    .filter(atletaTemNota)
     .map(atletaNota)
     .sort((a, b) => b - a)
     .slice(0, MAX_JOGADORES_FORCA);
-  return Math.round((notas.reduce((s, n) => s + n, 0) / notas.length) * 10) / 10;
-}
 
-function simulateMatch(a, b) {
-  let winner;
-  let pens = false;
-  if (a.forca > b.forca) winner = a;
-  else if (b.forca > a.forca) winner = b;
-  else {
-    winner = Math.random() < 0.5 ? a : b; // empate de força: decide nos pênaltis
-    pens = true;
-  }
-  const diff = Math.abs(a.forca - b.forca);
-  let wg;
-  let lg;
-  if (pens) {
-    wg = lg = randInt(0, 2);
-  } else {
-    wg = Math.min(6, 1 + Math.round(diff / 4) + randInt(0, 1));
-    lg = randInt(0, Math.max(0, wg - 1));
-  }
-  return {
-    a: a.id,
-    b: b.id,
-    scoreA: winner === a ? wg : lg,
-    scoreB: winner === b ? wg : lg,
-    winner: winner.id,
-    pens,
-  };
-}
-
-export function buildBracket(teams) {
-  const rounds = [];
-  let current = shuffle(teams);
-  while (current.length > 1) {
-    const matches = [];
-    const next = [];
-    for (let i = 0; i < current.length; i += 2) {
-      const m = simulateMatch(current[i], current[i + 1]);
-      matches.push(m);
-      next.push(m.winner === current[i].id ? current[i] : current[i + 1]);
-    }
-    rounds.push(matches);
-    current = next;
-  }
-  return rounds;
+  if (!validas.length) return 60;
+  return Math.round((validas.reduce((s, n) => s + n, 0) / validas.length) * 10) / 10;
 }
 
 export function roundName(totalRounds, index) {
@@ -163,14 +103,67 @@ export function roundName(totalRounds, index) {
   return `Rodada ${index + 1}`;
 }
 
-/* ---------- estado salvo no navegador ---------- */
-// A API do PDF não devolve a escalação em andamento (formação, giro atual...),
-// então o front guarda esse estado para o jogo sobreviver a um F5.
+/* ---------- hidratação a partir do backend ---------- */
+
+export function hydrateGameFromApi(detalhes) {
+  const slots = buildSlots(detalhes.formacao || {});
+  const picks = {};
+
+  for (const reg of detalhes.atletas || []) {
+    // Tenta casar pela posicaoId + numeroVaga exato; fallback para primeira vaga livre daquela posição
+    const targetSlot =
+      slots.find(
+        (s) =>
+          String(s.posicaoId) === String(reg.posicaoId) &&
+          s.numeroVaga === reg.numeroVaga &&
+          !picks[s.key],
+      ) ||
+      slots.find((s) => String(s.posicaoId) === String(reg.posicaoId) && !picks[s.key]) ||
+      slots.find((s) => !picks[s.key]);
+
+    if (targetSlot) {
+      picks[targetSlot.key] = {
+        atleta: reg.atleta || { id: reg.atletaId, nome: 'Atleta', nota: 60 },
+        time: reg.time || null,
+      };
+    }
+  }
+
+  let current = null;
+  if (detalhes.giroAberto && detalhes.giroAberto.time) {
+    current = {
+      time: {
+        id: idOf(detalhes.giroAberto.time),
+        nome: detalhes.giroAberto.time.nome,
+        ano: detalhes.giroAberto.time.ano ?? null,
+      },
+      atletas: detalhes.giroAberto.atletas || [],
+      giroId: idOf(detalhes.giroAberto),
+    };
+  }
+
+  return {
+    escalacaoId: idOf(detalhes),
+    nome: detalhes.nome || 'Meu time',
+    formacao: {
+      id: idOf(detalhes.formacao),
+      nome: detalhes.formacao?.nome || '',
+      slots,
+    },
+    picks,
+    current,
+    drawn: (detalhes.giros || []).map((g) => g.timeId).filter(Boolean),
+    regirosUsados: detalhes.regirosUsados ?? 0,
+    status: detalhes.status === 'FINALIZADA' ? 'finalizada' : 'montando',
+  };
+}
+
+/* ---------- cache local (fallback rápido) ---------- */
 
 const gameKey = (id) => `fut_game_${id}`;
-const bracketKey = (id) => `fut_bracket_${id}`;
 
 export function loadGame(id) {
+  if (typeof window === 'undefined') return null;
   try {
     return JSON.parse(localStorage.getItem(gameKey(id)) || 'null');
   } catch {
@@ -179,23 +172,12 @@ export function loadGame(id) {
 }
 
 export function saveGame(id, game) {
+  if (typeof window === 'undefined') return;
   localStorage.setItem(gameKey(id), JSON.stringify(game));
-  localStorage.setItem('fut_last_game', id);
+  localStorage.setItem('fut_last_game', String(id));
 }
 
 export function lastGameId() {
   if (typeof window === 'undefined') return null;
   return localStorage.getItem('fut_last_game');
-}
-
-export function loadBracket(id) {
-  try {
-    return JSON.parse(localStorage.getItem(bracketKey(id)) || 'null');
-  } catch {
-    return null;
-  }
-}
-
-export function saveBracket(id, bracket) {
-  localStorage.setItem(bracketKey(id), JSON.stringify(bracket));
 }

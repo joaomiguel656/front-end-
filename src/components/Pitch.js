@@ -36,7 +36,7 @@ export default function Pitch({ slots, picks = {}, highlight, onSlotClick }) {
                 }`}
               >
                 <span className={styles.shirt}>
-                  {pick ? pick.atleta.numero ?? '•' : '+'}
+                  {pick ? pick.atleta.nota ?? pick.atleta.numero ?? '•' : '+'}
                 </span>
                 <span className={styles.name}>
                   {pick ? pick.atleta.nome : s.nome}
