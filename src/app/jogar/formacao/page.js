@@ -44,12 +44,12 @@ export default function FormacaoPage() {
     [formacoes, posicoes],
   );
 
-  async function start() {
-    if (!selected) return;
+  async function start(e) {
+    e?.preventDefault();
+    if (!selected || starting) return;
     setError('');
     setStarting(true);
     try {
-      // A listagem pode não trazer as posições da formação: busca o detalhe.
       let formacao = selected;
       let slots = buildSlots(formacao, posicoes);
       if (!slots.length) {
@@ -60,8 +60,9 @@ export default function FormacaoPage() {
         throw new Error('Essa formação não tem posições cadastradas.');
       }
 
+      const nomeFinal = nome.trim() || 'Meu time';
       const created = unwrap(
-        await api.escalacoes.create(usuario.id, nome.trim() || 'Meu time', idOf(selected)),
+        await api.escalacoes.create(usuario.id, nomeFinal, idOf(selected)),
         ['escalacao'],
       );
       const escalacaoId = idOf(created);
@@ -69,7 +70,7 @@ export default function FormacaoPage() {
 
       saveGame(escalacaoId, {
         escalacaoId,
-        nome: nome.trim() || 'Meu time',
+        nome: nomeFinal,
         formacao: { id: idOf(selected), nome: selected.nome, slots },
         picks: {},
         current: null,
@@ -78,8 +79,8 @@ export default function FormacaoPage() {
         status: 'montando',
       });
       router.push(`/jogar/${escalacaoId}`);
-    } catch (e) {
-      setError(e.message);
+    } catch (err) {
+      setError(err.message);
       setStarting(false);
     }
   }
@@ -89,9 +90,13 @@ export default function FormacaoPage() {
   return (
     <main className="container">
       <h1 className={styles.title}>Escolha a formação</h1>
-      <p className="muted">Ela define quantas vagas cada posição tem no seu time.</p>
+      <p className="muted">Ela define as 11 vagas do seu time. Você posiciona cada craque livremente.</p>
 
-      {error && <div className="error" style={{ marginTop: 16 }}>{error}</div>}
+      {error && (
+        <div className="error" role="alert" style={{ marginTop: 16 }}>
+          {error}
+        </div>
+      )}
 
       {loading ? (
         <div className="center-screen">Carregando formações...</div>
@@ -100,10 +105,12 @@ export default function FormacaoPage() {
       ) : (
         <div className={styles.grid}>
           {cards.map(({ f, slots }) => {
-            const active = idOf(selected) === idOf(f);
+            const active = selected != null && idOf(selected) === idOf(f);
             return (
               <button
                 key={idOf(f)}
+                type="button"
+                aria-pressed={active}
                 className={`${styles.card} ${active ? styles.active : ''}`}
                 onClick={() => setSelected(f)}
               >
@@ -115,15 +122,15 @@ export default function FormacaoPage() {
         </div>
       )}
 
-      <div className={styles.footer}>
+      <form className={styles.footer} onSubmit={start}>
         <label>
           Nome da escalação
-          <input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={40} />
+          <input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={100} />
         </label>
-        <button className="btn big" disabled={!selected || starting} onClick={start}>
+        <button className="btn big" type="submit" disabled={!selected || starting}>
           {starting ? 'Criando...' : 'Começar'}
         </button>
-      </div>
+      </form>
     </main>
   );
 }

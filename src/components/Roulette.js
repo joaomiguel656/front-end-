@@ -11,16 +11,27 @@ export default function Roulette({ spin, onDone }) {
   const [rotation, setRotation] = useState(0);
   const [animate, setAnimate] = useState(false);
   const doneRef = useRef(onDone);
-  doneRef.current = onDone;
+
+  useEffect(() => {
+    doneRef.current = onDone;
+  }, [onDone]);
+
   const names = spin?.names?.length ? spin.names : ['?', '?', '?', '?', '?', '?'];
   const n = names.length;
   const seg = 360 / n;
 
   useEffect(() => {
     if (!spin) return;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const idx = Math.max(0, Math.min(n - 1, Number(spin.targetIndex) || 0));
+    const target = (reduced ? 360 : 360 * 5) + (360 - (idx + 0.5) * seg);
+    const duration = reduced ? 300 : SPIN_MS;
+
     setAnimate(false);
     setRotation(0);
-    const target = 360 * 5 + (360 - (spin.targetIndex + 0.5) * seg);
+
     let raf2;
     const raf1 = requestAnimationFrame(() => {
       raf2 = requestAnimationFrame(() => {
@@ -28,7 +39,7 @@ export default function Roulette({ spin, onDone }) {
         setRotation(target);
       });
     });
-    const t = setTimeout(() => doneRef.current?.(), SPIN_MS + 150);
+    const t = setTimeout(() => doneRef.current?.(), duration + 150);
     return () => {
       cancelAnimationFrame(raf1);
       cancelAnimationFrame(raf2);
@@ -46,8 +57,8 @@ export default function Roulette({ spin, onDone }) {
     .join(', ')})`;
 
   return (
-    <div className={styles.wrap}>
-      <div className={styles.pointer} />
+    <div className={styles.wrap} aria-label="Roleta de times históricos">
+      <div className={styles.pointer} aria-hidden="true" />
       <div
         className={styles.wheel}
         style={{
@@ -72,7 +83,9 @@ export default function Roulette({ spin, onDone }) {
           );
         })}
       </div>
-      <div className={styles.hub}>⚽</div>
+      <div className={styles.hub} aria-hidden="true">
+        ⚽
+      </div>
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { api, asList, idOf } from '@/lib/api';
 import { useRequireAuth } from '@/context/AuthContext';
 import { lastGameId, loadGame } from '@/lib/game';
 import styles from './home.module.css';
@@ -11,17 +12,57 @@ export default function HomePage() {
   const [resume, setResume] = useState(null);
 
   useEffect(() => {
+    if (!usuario?.id) return;
+    let active = true;
+
     const id = lastGameId();
-    if (!id) return;
-    const g = loadGame(id);
-    if (g) setResume({ id, g });
-  }, []);
+    if (id) {
+      const g = loadGame(id);
+      if (g) {
+        setResume({
+          id,
+          nome: g.nome,
+          filled: Object.keys(g.picks || {}).length,
+          total: g.formacao?.slots?.length || 11,
+          finalizada: g.status === 'finalizada',
+        });
+        return;
+      }
+    }
+
+    // Fallback no backend: recupera a escalação mais recente do usuário
+    api.escalacoes
+      .byUsuario(usuario.id)
+      .then((raw) => {
+        if (!active) return;
+        const lista = asList(raw, ['escalacoes']);
+        if (!lista.length) return;
+        const sorted = [...lista].sort(
+          (a, b) => new Date(b.criadaEm || 0) - new Date(a.criadaEm || 0),
+        );
+        const ultima = sorted[0];
+        const eid = idOf(ultima);
+        if (!eid) return;
+        setResume({
+          id: eid,
+          nome: ultima.nome || 'Meu time',
+          filled: ultima.status === 'FINALIZADA' ? 11 : null,
+          total: 11,
+          finalizada: ultima.status === 'FINALIZADA',
+        });
+      })
+      .catch(() => {
+        /* silencioso na home */
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [usuario?.id]);
 
   if (!ready || !usuario) return <div className="center-screen">Carregando...</div>;
 
-  const filled = resume ? Object.keys(resume.g.picks || {}).length : 0;
-  const total = resume ? resume.g.formacao?.slots?.length || 0 : 0;
-  const complete = resume && total > 0 && filled >= total;
+  const complete = resume && (resume.finalizada || (resume.filled != null && resume.filled >= resume.total));
 
   return (
     <main className={styles.hero}>
@@ -35,7 +76,7 @@ export default function HomePage() {
       </h1>
       <p className={styles.lead}>
         A roleta sorteia um time histórico de um ano específico. Escolha o melhor jogador dele,
-        preencha o elenco e encare o mata-mata contra outros times históricos.
+        preencha o elenco e encare o mata-mata solo ou contra outros jogadores.
       </p>
 
       <div className={styles.actions}>
@@ -47,9 +88,14 @@ export default function HomePage() {
             href={complete ? `/jogar/${resume.id}/mata-mata` : `/jogar/${resume.id}`}
             className="btn big ghost"
           >
-            Continuar ({filled}/{total})
+            {resume.filled != null
+              ? `Continuar (${resume.filled}/${resume.total})`
+              : `Continuar: ${resume.nome}`}
           </Link>
         )}
+        <Link href="/campeonatos" className="btn big ghost">
+          Campeonatos PvP
+        </Link>
       </div>
 
       <ul className={styles.rules}>
@@ -58,8 +104,8 @@ export default function HomePage() {
           <span>Cada time sorteado rende uma única escolha.</span>
         </li>
         <li>
-          <b>Posição não repete</b>
-          <span>Preencheu a vaga, ela está fechada.</span>
+          <b>Posicionamento livre</b>
+          <span>Encaixe cada atleta em qualquer vaga livre da formação.</span>
         </li>
         <li>
           <b>5 giros extras</b>

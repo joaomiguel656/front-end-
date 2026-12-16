@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
@@ -8,7 +8,7 @@ import styles from './AuthForm.module.css';
 
 export default function AuthForm({ mode }) {
   const isRegister = mode === 'register';
-  const { login, register } = useAuth();
+  const { usuario, ready, login, register } = useAuth();
   const router = useRouter();
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
@@ -16,13 +16,19 @@ export default function AuthForm({ mode }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    if (ready && usuario) {
+      router.replace('/');
+    }
+  }, [ready, usuario, router]);
+
   async function onSubmit(e) {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
-      if (isRegister) await register(nome, email, senha);
-      else await login(email, senha);
+      if (isRegister) await register(nome.trim(), email.trim(), senha);
+      else await login(email.trim(), senha);
       router.replace('/');
     } catch (err) {
       setError(err.message || 'Algo deu errado.');
@@ -44,12 +50,25 @@ export default function AuthForm({ mode }) {
         {isRegister && (
           <label>
             Nome
-            <input value={nome} onChange={(e) => setNome(e.target.value)} required />
+            <input
+              value={nome}
+              onChange={(e) => setNome(e.target.value)}
+              required
+              minLength={2}
+              maxLength={100}
+              autoComplete="name"
+            />
           </label>
         )}
         <label>
           E-mail
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            autoComplete="email"
+          />
         </label>
         <label>
           Senha
@@ -58,13 +77,19 @@ export default function AuthForm({ mode }) {
             value={senha}
             onChange={(e) => setSenha(e.target.value)}
             required
-            minLength={4}
+            minLength={isRegister ? 8 : 1}
+            maxLength={72}
+            autoComplete={isRegister ? 'new-password' : 'current-password'}
           />
         </label>
 
-        {error && <div className="error">{error}</div>}
+        {error && (
+          <div className="error" role="alert">
+            {error}
+          </div>
+        )}
 
-        <button className="btn" disabled={loading}>
+        <button className="btn" type="submit" disabled={loading}>
           {loading ? 'Aguarde...' : isRegister ? 'Cadastrar' : 'Entrar'}
         </button>
 
