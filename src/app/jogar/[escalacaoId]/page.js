@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -75,10 +76,10 @@ export default function JogoPage() {
   // vagas do campo que aceitam o atleta pendente (o Pitch faz elas "brilharem")
   // Suposição: slotOptions devolve { mode, slots } e o Pitch compara por slot.key
   const highlight = useMemo(() => {
-  if (!pending) return new Set();
-  const opt = slotOptions(pending, slots, picks);
-  return new Set((opt.slots ?? []).map((s) => s.key));
-}, [pending, slots, picks]);
+    if (!pending) return new Set();
+    const opt = slotOptions(pending, slots, picks);
+    return new Set((opt.slots ?? []).map((s) => s.key));
+  }, [pending, slots, picks]);
 
   const stuck =
     !!game?.current && athletes.length > 0 && athletes.every((x) => x.opt.mode === 'blocked');
@@ -87,7 +88,7 @@ export default function JogoPage() {
   /* ---------- roleta ---------- */
 
   async function girar({ free = false } = {}) {
-    if (busy || complete) return;
+    if (busy || saving || complete) return;
     setError('');
     setBusy(true);
     setPending(null);
@@ -120,11 +121,19 @@ export default function JogoPage() {
       const names = shuffle([...others, time]).map((t) => (t.ano ? `${t.nome} ${t.ano}` : t.nome));
       const label = time.ano ? `${time.nome} ${time.ano}` : time.nome;
 
+      // busca os atletas enquanto a roleta ainda está girando
+      const atletasPromise = api.atletas
+        .byTime(idOf(time))
+        .then((raw) => ({ atletas: asList(raw, ['atletas']) }))
+        .catch((error) => ({ error }));
+
       incoming.current = {
         time,
         isRegiro,
         giroId: giro.id,
+        atletasPromise,
       };
+
       setSpin({ id: Date.now(), names, targetIndex: names.indexOf(label) });
     } catch (e) {
       setError(e.message);
@@ -136,10 +145,18 @@ export default function JogoPage() {
     const info = incoming.current;
     if (!info) return;
     incoming.current = null;
+
     try {
-      const raw = await api.atletas.byTime(idOf(info.time));
-      const atletas = asList(raw, ['atletas']);
+      // aproveita a busca iniciada durante a animação
+      const resultado = await info.atletasPromise;
+
+      if (resultado.error) {
+        throw resultado.error;
+      }
+
+      const atletas = resultado.atletas;
       const g = gameRef.current;
+
       commit({
         ...g,
         current: {
@@ -164,33 +181,47 @@ export default function JogoPage() {
   /* ---------- escolha do atleta ---------- */
 
   async function place(atleta, slot) {
+    if (saving) return;
+
     setSaving(true);
     setError('');
 
-    try {
-      const g = gameRef.current;
+    const g = gameRef.current;
 
+    // atualiza a escalação imediatamente, sem esperar a API
+    const next = {
+      ...g,
+      picks: {
+        ...g.picks,
+        [slot.key]: {
+          atleta,
+          time: g.current.time,
+        },
+      },
+      current: null,
+    };
+
+    commit(next);
+    setPending(null);
+
+    try {
       await api.escalacaoAtletas.add(
         escalacaoId,
         idOf(atleta),
         slot.posicaoId,
         g.current.giroId,
       );
+    } catch (e) {
+      // se o salvamento falhar, desfaz somente a escolha otimista
+      const latest = gameRef.current;
+      const { [slot.key]: _failed, ...remainingPicks } = latest.picks;
 
       commit({
-        ...g,
-        picks: {
-          ...g.picks,
-          [slot.key]: {
-            atleta,
-            time: g.current.time,
-          },
-        },
-        current: null,
+        ...latest,
+        picks: remainingPicks,
+        current: g.current,
       });
 
-      setPending(null);
-    } catch (e) {
       setError(e.message);
     } finally {
       setSaving(false);
@@ -199,7 +230,7 @@ export default function JogoPage() {
 
   // clique num jogador da lista
   function escolher({ a, opt }) {
-    if (opt.mode === 'blocked') return;
+    if (opt.mode === 'blocked' || saving) return;
 
     const vagas = opt.slots ?? [];
 
@@ -213,6 +244,8 @@ export default function JogoPage() {
   /* ---------- finalizar ---------- */
 
   async function jogar() {
+    if (saving) return;
+
     setFinishing(true);
     setError('');
     try {
@@ -272,7 +305,7 @@ export default function JogoPage() {
               <p className="muted">
                 Os {slots.length} jogadores foram escolhidos. Hora de enfrentar o mata-mata.
               </p>
-              <button className="btn big" onClick={jogar} disabled={finishing}>
+              <button className="btn big" onClick={jogar} disabled={finishing || saving}>
                 {finishing ? 'Finalizando...' : 'Jogar'}
               </button>
             </div>
@@ -287,7 +320,7 @@ export default function JogoPage() {
                       ? 'Gire a roleta para sortear o primeiro time.'
                       : 'Gire a roleta para sortear o próximo time.'}
                   </p>
-                  <button className="btn big" onClick={() => girar()}>
+                  <button className="btn big" onClick={() => girar()} disabled={saving}>
                     Girar roleta
                   </button>
                 </div>
@@ -306,7 +339,7 @@ export default function JogoPage() {
                     </div>
                     <button
                       className="btn ghost"
-                      disabled={regirosLeft <= 0}
+                      disabled={regirosLeft <= 0 || saving}
                       onClick={() => girar()}
                       title="RN03: até 5 giros extras"
                     >

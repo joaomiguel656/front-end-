@@ -90,11 +90,20 @@ export default function MataMataPage() {
 
         // registra o campeonato na API (melhor esforço: o jogo continua se falhar)
         try {
-          const camp = unwrap(
-            await api.campeonatos.create(`Campeonato de ${usuario.nome ?? 'Jogador'}`),
-            ['campeonato'],
-          );
-          await api.campeonatos.join(idOf(camp), escalacaoId);
+         const nomeCampeonato = `Campeonato de ${
+  usuario.nome ?? 'Jogador'
+} - ${Date.now()}`;
+
+console.log('NOME ENVIADO AO CAMPEAMENTO:', nomeCampeonato);
+const camp = unwrap(
+  await api.campeonatos.create(nomeCampeonato),
+  ['campeonato'],
+);
+          await api.campeonatos.join(
+  idOf(camp),
+  escalacaoId,
+  usuario.id
+);
         } catch (e) {
           setNote(`Campeonato não registrado na API (${e.message}). O jogo segue normalmente.`);
         }

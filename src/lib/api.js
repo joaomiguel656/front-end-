@@ -143,10 +143,12 @@ export const api = {
   },
   campeonatos: {
     create: (nome) => request('/campeonatos', { method: 'POST', body: { nome } }),
-    join: (campeonatoId, escalacaoId) =>
-      request('/campeonatos/participantes', {
-        method: 'POST',
-        body: { campeonatoId, escalacaoId },
-      }),
+  
+join: (campeonatoId, escalacaoId, usuarioId) =>
+  request('/campeonatos/participantes', {
+    method: 'POST',
+    body: { campeonatoId, escalacaoId, usuarioId },
+  }),
+
   },
 };
