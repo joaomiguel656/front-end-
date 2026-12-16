@@ -33,8 +33,10 @@ export function AuthProvider({ children }) {
   const [usuario, setUsuario] = useState(null);
   const [ready, setReady] = useState(false);
 
+  // A sessão só pode ser lida no cliente (localStorage não existe no servidor).
   useEffect(() => {
-    setUsuario(loadSession().usuario);
+    const { usuario } = loadSession();
+    setUsuario(usuario);
     setReady(true);
   }, []);
 

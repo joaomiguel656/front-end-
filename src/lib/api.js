@@ -1,7 +1,7 @@
 // Cliente da API. Todas as rotas vêm do PDF "Documentação da API".
 // Por padrão chama /backend/... (proxy configurado em next.config.mjs).
 
-const BASE = process.env.NEXT_PUBLIC_API_URL || '';
+const BASE = process.env.NEXT_PUBLIC_API_URL || '/backend';
 
 const TOKEN_KEY = 'fut_token';
 const USER_KEY = 'fut_usuario';
@@ -127,12 +127,13 @@ export const api = {
     finalizar: (id) => request(`/escalacoes/${id}/finalizar`, { method: 'PATCH' }),
   },
   escalacaoAtletas: {
-    add: (escalacaoId, posicaoId, giroId) =>
-      request('/escalacao-atletas', {
-        method: 'POST',
-        body: { escalacaoId, posicaoId, giroId }
-      }),
-  },
+  add: (escalacaoId, atletaId, posicaoId, giroId) =>
+    request('/escalacao-atletas', {
+      method: 'POST',
+      body: { escalacaoId, atletaId, posicaoId, giroId },
+    }),
+  byEscalacao: (escalacaoId) => request(`/escalacao-atletas/escalacao/${escalacaoId}`),
+},
   giros: {
     create: (escalacaoId, { eRegiro = false, giroAnteriorId } = {}) =>
       request('/giros', {

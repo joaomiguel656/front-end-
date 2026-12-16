@@ -72,6 +72,14 @@ export default function JogoPage() {
     return game.current.atletas.map((a) => ({ a, opt: slotOptions(a, slots, picks) }));
   }, [game, slots, picks]);
 
+  // vagas do campo que aceitam o atleta pendente (o Pitch faz elas "brilharem")
+  // Suposição: slotOptions devolve { mode, slots } e o Pitch compara por slot.key
+  const highlight = useMemo(() => {
+  if (!pending) return new Set();
+  const opt = slotOptions(pending, slots, picks);
+  return new Set((opt.slots ?? []).map((s) => s.key));
+}, [pending, slots, picks]);
+
   const stuck =
     !!game?.current && athletes.length > 0 && athletes.every((x) => x.opt.mode === 'blocked');
   const noAthletes = !!game?.current && athletes.length === 0;
@@ -90,8 +98,11 @@ export default function JogoPage() {
       const g = gameRef.current;
       const isRegiro = !!g.current && !free;
 
-      // registra o giro (POST /giros). Se a API devolver o time sorteado, usamos ele.
-      const resposta = await api.giros.create(escalacaoId);
+      // registra o giro (POST /giros). O backend sorteia o time e devolve em giro.time.
+      const resposta = await api.giros.create(escalacaoId, {
+        eRegiro: isRegiro,
+        giroAnteriorId: isRegiro ? g.current.giroId : undefined,
+      });
       const giro = unwrap(resposta, ['giro']);
 
       const apiTimeId = giro?.timeId ?? giro?.time?.id ?? null;
@@ -112,10 +123,9 @@ export default function JogoPage() {
       incoming.current = {
         time,
         isRegiro,
-        giroId: giro.id
+        giroId: giro.id,
       };
       setSpin({ id: Date.now(), names, targetIndex: names.indexOf(label) });
-
     } catch (e) {
       setError(e.message);
       setBusy(false);
@@ -136,10 +146,10 @@ export default function JogoPage() {
           time: {
             id: idOf(info.time),
             nome: info.time.nome,
-            ano: info.time.ano ?? null
+            ano: info.time.ano ?? null,
           },
           atletas,
-          giroId: info.giroId
+          giroId: info.giroId,
         },
         drawn: [...g.drawn, idOf(info.time)],
         regirosUsados: g.regirosUsados + (info.isRegiro ? 1 : 0),
@@ -156,14 +166,29 @@ export default function JogoPage() {
   async function place(atleta, slot) {
     setSaving(true);
     setError('');
+
     try {
-      await api.escalacaoAtletas.add(escalacaoId, idOf(atleta));
       const g = gameRef.current;
+
+      await api.escalacaoAtletas.add(
+        escalacaoId,
+        idOf(atleta),
+        slot.posicaoId,
+        g.current.giroId,
+      );
+
       commit({
         ...g,
-        picks: { ...g.picks, [slot.key]: { atleta, time: g.current.time } },
-        current: null, // RN01: um jogador por time sorteado
+        picks: {
+          ...g.picks,
+          [slot.key]: {
+            atleta,
+            time: g.current.time,
+          },
+        },
+        current: null,
       });
+
       setPending(null);
     } catch (e) {
       setError(e.message);
@@ -172,19 +197,18 @@ export default function JogoPage() {
     }
   }
 
-  function escolher(item) {
-    if (saving || busy) return;
-    const { a, opt } = item;
+  // clique num jogador da lista
+  function escolher({ a, opt }) {
     if (opt.mode === 'blocked') return;
-    if (opt.mode === 'auto') place(a, opt.slots[0]);
-    else setPending(a); // posição desconhecida: o usuário escolhe a vaga no campo
-  }
 
-  const highlight = useMemo(() => {
-    if (!pending) return undefined;
-    const opt = slotOptions(pending, slots, picks);
-    return new Set(opt.slots.map((s) => s.key));
-  }, [pending, slots, picks]);
+    const vagas = opt.slots ?? [];
+
+    if (vagas.length === 1) {
+      place(a, vagas[0]); // só uma vaga possível: posiciona direto
+    } else {
+      setPending(a); // várias vagas: o usuário clica no campo
+    }
+  }
 
   /* ---------- finalizar ---------- */
 
@@ -316,8 +340,9 @@ export default function JogoPage() {
                       return (
                         <li key={idOf(a)}>
                           <button
-                            className={`${styles.player} ${pending && idOf(pending) === idOf(a) ? styles.sel : ''
-                              }`}
+                            className={`${styles.player} ${
+                              pending && idOf(pending) === idOf(a) ? styles.sel : ''
+                            }`}
                             disabled={blocked || saving}
                             onClick={() => escolher(item)}
                           >
